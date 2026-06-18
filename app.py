@@ -16,6 +16,26 @@ _api_key = os.environ.get("GROQ_API_KEY")
 client = Groq(api_key=_api_key) if _api_key else None
 
 
+def parse_analysis(response_text):
+    """Turn the model's raw reply into a verdict/description/flag triple.
+
+    The model is asked to answer in an ``EDIBLE: ... / DESCRIPTION: ...``
+    shape, but we stay defensive: we only look for "yes" in the portion
+    before the description so a "yes" inside the explanation can't flip the
+    verdict, and we fall back to the whole reply when the marker is missing.
+    """
+    head = response_text.lower().split("description:")[0]
+    is_edible = "yes" in head
+    verdict = "Yay! 🎉" if is_edible else "Nay! ❌"
+
+    if "DESCRIPTION:" in response_text:
+        description = response_text.split("DESCRIPTION:")[1].strip()
+    else:
+        description = response_text.strip()
+
+    return {'verdict': verdict, 'description': description, 'is_edible': is_edible}
+
+
 @app.route('/')
 def index():
     return render_template('index.html', has_key=bool(_api_key))
@@ -77,21 +97,7 @@ def analyze():
 
         response_text = chat_completion.choices[0].message.content
 
-        # Parse response
-        is_edible = "yes" in response_text.lower().split("description:")[0]
-        verdict = "Yay! 🎉" if is_edible else "Nay! ❌"
-
-        # Extract description
-        if "DESCRIPTION:" in response_text:
-            description = response_text.split("DESCRIPTION:")[1].strip()
-        else:
-            description = response_text
-
-        return jsonify({
-            'verdict': verdict,
-            'description': description,
-            'is_edible': is_edible
-        })
+        return jsonify(parse_analysis(response_text))
 
     except Exception as e:
         return jsonify({'error': str(e)}), 500
