@@ -116,6 +116,21 @@ Everything is controlled by environment variables, all optional except the key:
 
 ---
 
+## 🧪 Tests
+
+The app ships with a small [pytest](https://pytest.org) suite that covers the
+reply parser and every HTTP route — no Groq key or network access required,
+since the AI client is faked in the tests.
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+You should see all tests pass in well under a second.
+
+---
+
 ## 🛠️ Tech stack
 
 - **Flask 3** — the whole backend in one small, readable file.
@@ -137,7 +152,9 @@ edible-checker/
 ├── app.py               # Flask app: routes, image handling, Groq call
 ├── templates/
 │   └── index.html       # The entire UI (styles + script inline)
+├── tests/               # pytest suite (parser + route coverage)
 ├── requirements.txt     # Python dependencies
+├── requirements-dev.txt # Test dependencies
 ├── .env.example         # Copy to .env and add your key
 └── docs/media/          # Screenshots for this README
 ```
