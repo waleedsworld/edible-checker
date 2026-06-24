@@ -11,9 +11,29 @@ MODEL = os.environ.get("MODEL", "meta-llama/llama-4-scout-17b-16e-instruct")
 # Anything larger than this (in bytes) is rejected before we bother the API.
 MAX_IMAGE_BYTES = int(os.environ.get("MAX_IMAGE_BYTES", 8 * 1024 * 1024))  # 8 MB
 
+# Reject oversized request bodies during upload instead of buffering them fully
+# in memory. A little headroom over MAX_IMAGE_BYTES covers multipart overhead.
+app.config["MAX_CONTENT_LENGTH"] = MAX_IMAGE_BYTES + (1 * 1024 * 1024)
+
+# Let the browser cache genuinely static assets for a while.
+app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 60 * 60 * 24 * 7  # 7 days
+
 # Initialize the Groq client lazily so the site still loads without a key.
 _api_key = os.environ.get("GROQ_API_KEY")
 client = Groq(api_key=_api_key) if _api_key else None
+
+
+@app.after_request
+def set_cache_headers(response):
+    """Sensible caching: never cache dynamic JSON, revalidate the HTML shell."""
+    if response.mimetype == "application/json":
+        response.headers.setdefault("Cache-Control", "no-store")
+    elif response.mimetype == "text/html":
+        # The page varies with server state (API key present or not), so keep it
+        # fresh but allow conditional revalidation.
+        response.headers.setdefault("Cache-Control", "no-cache")
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    return response
 
 
 @app.route('/')
