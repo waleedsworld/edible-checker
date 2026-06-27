@@ -242,6 +242,94 @@
         .edible { color: #10b981; }
         .not-edible { color: #ef4444; }
 
+        /* Confidence badge shown under the verdict. */
+        .confidence {
+            display: block;
+            text-align: center;
+            margin: -6px 0 18px;
+        }
+
+        .confidence-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 999px;
+            font-size: 0.8em;
+            font-weight: bold;
+            letter-spacing: 0.02em;
+        }
+
+        .conf-high   { background: rgba(16,185,129,0.15); color: #10b981; }
+        .conf-medium { background: rgba(245,158,11,0.18); color: #d97706; }
+        .conf-low    { background: rgba(239,68,68,0.15);  color: #ef4444; }
+
+        /* Recent scans: a small local history kept in the browser only. */
+        .history {
+            margin-top: 26px;
+            border-top: 1px solid rgba(127,127,127,0.2);
+            padding-top: 18px;
+        }
+
+        .history-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .history-head h2 {
+            font-size: 0.95em;
+            color: var(--muted);
+            font-weight: 600;
+        }
+
+        .history-clear {
+            flex: 0 0 auto;
+            background: none;
+            border: none;
+            color: var(--muted);
+            font-size: 0.8em;
+            font-weight: 600;
+            cursor: pointer;
+            padding: 0;
+            text-decoration: underline;
+        }
+
+        .history-clear:hover { color: var(--text); transform: none; }
+
+        .history-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .history-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: var(--field);
+            border-radius: 10px;
+            padding: 8px 10px;
+        }
+
+        .history-thumb {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            object-fit: cover;
+            flex: 0 0 auto;
+        }
+
+        .history-verdict {
+            font-weight: bold;
+            font-size: 0.95em;
+        }
+
+        .history-meta {
+            font-size: 0.75em;
+            color: var(--muted);
+        }
+
         /* Small screens: tighten it up so nothing spills off the edge. */
         @media (max-width: 480px) {
             body { padding: 12px; }
@@ -283,6 +371,15 @@
             <div class="spinner"></div>
             <p style="margin-top: 10px; color: var(--brand-a);">Analyzing...</p>
         </div>
+
+        <!-- Recent scans: stored in localStorage, hidden until there's history. -->
+        <section class="history hidden" id="history" aria-label="Recent scans">
+            <div class="history-head">
+                <h2>Recent scans</h2>
+                <button class="history-clear" id="historyClear" type="button">Clear</button>
+            </div>
+            <ul class="history-list" id="historyList"></ul>
+        </section>
     </div>
 
     <!-- Result Modal -->
@@ -290,6 +387,7 @@
         <div class="modal-content">
             <button class="close" aria-label="Close result">&times;</button>
             <div class="result-verdict" id="verdict"></div>
+            <div class="confidence" id="confidence"></div>
             <div class="result-description" id="description"></div>
         </div>
     </div>
@@ -304,9 +402,17 @@
         const modal = document.getElementById('resultModal');
         const closeBtn = document.querySelector('.close');
         const verdict = document.getElementById('verdict');
+        const confidence = document.getElementById('confidence');
         const description = document.getElementById('description');
+        const history = document.getElementById('history');
+        const historyList = document.getElementById('historyList');
+        const historyClear = document.getElementById('historyClear');
 
         let selectedFile = null;
+
+        // Recent scans are kept only in this browser via localStorage.
+        const HISTORY_KEY = 'edible-checker-history';
+        const HISTORY_MAX = 5;
 
         // Click / keyboard to upload
         uploadArea.addEventListener('click', () => imageInput.click());
@@ -398,8 +504,115 @@
             verdict.textContent = data.verdict;
             verdict.className = 'result-verdict ' + (data.is_edible ? 'edible' : 'not-edible');
             description.textContent = data.description;
+            renderConfidence(data.confidence);
             modal.style.display = 'block';
+            recordScan(data);
         }
+
+        // Show the model's confidence as a coloured pill (or nothing if absent).
+        function renderConfidence(level) {
+            if (!level) { confidence.innerHTML = ''; return; }
+            const cls = 'conf-' + level.toLowerCase();
+            confidence.innerHTML =
+                '<span class="confidence-badge ' + cls + '">Confidence: ' + level + '</span>';
+        }
+
+        // ---- Recent scans (localStorage) --------------------------------
+
+        function makeThumbnail() {
+            // Downscale the current preview so we don't fill localStorage.
+            try {
+                const size = 80;
+                const canvas = document.createElement('canvas');
+                canvas.width = canvas.height = size;
+                const ctx = canvas.getContext('2d');
+                const min = Math.min(preview.naturalWidth, preview.naturalHeight);
+                const sx = (preview.naturalWidth - min) / 2;
+                const sy = (preview.naturalHeight - min) / 2;
+                ctx.drawImage(preview, sx, sy, min, min, 0, 0, size, size);
+                return canvas.toDataURL('image/jpeg', 0.6);
+            } catch (e) {
+                return '';
+            }
+        }
+
+        function loadHistory() {
+            try {
+                return JSON.parse(localStorage.getItem(HISTORY_KEY)) || [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function recordScan(data) {
+            const entry = {
+                verdict: data.verdict,
+                isEdible: data.is_edible,
+                confidence: data.confidence || '',
+                thumb: makeThumbnail(),
+                at: Date.now()
+            };
+            const items = [entry, ...loadHistory()].slice(0, HISTORY_MAX);
+            try {
+                localStorage.setItem(HISTORY_KEY, JSON.stringify(items));
+            } catch (e) {
+                // Storage full or blocked — history is a nicety, so ignore.
+            }
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const items = loadHistory();
+            historyList.innerHTML = '';
+            if (items.length === 0) {
+                history.classList.add('hidden');
+                return;
+            }
+            history.classList.remove('hidden');
+            items.forEach((item) => {
+                const li = document.createElement('li');
+                li.className = 'history-item';
+
+                if (item.thumb) {
+                    const img = document.createElement('img');
+                    img.className = 'history-thumb';
+                    img.src = item.thumb;
+                    img.alt = '';
+                    li.appendChild(img);
+                }
+
+                const info = document.createElement('div');
+                const v = document.createElement('div');
+                v.className = 'history-verdict ' + (item.isEdible ? 'edible' : 'not-edible');
+                v.textContent = item.verdict;
+                const meta = document.createElement('div');
+                meta.className = 'history-meta';
+                const conf = item.confidence ? item.confidence + ' confidence · ' : '';
+                meta.textContent = conf + timeAgo(item.at);
+                info.appendChild(v);
+                info.appendChild(meta);
+                li.appendChild(info);
+
+                historyList.appendChild(li);
+            });
+        }
+
+        function timeAgo(ts) {
+            const secs = Math.round((Date.now() - ts) / 1000);
+            if (secs < 60) return 'just now';
+            const mins = Math.round(secs / 60);
+            if (mins < 60) return mins + 'm ago';
+            const hrs = Math.round(mins / 60);
+            if (hrs < 24) return hrs + 'h ago';
+            return Math.round(hrs / 24) + 'd ago';
+        }
+
+        historyClear.addEventListener('click', () => {
+            localStorage.removeItem(HISTORY_KEY);
+            renderHistory();
+        });
+
+        renderHistory();
 
         function closeModal() { modal.style.display = 'none'; }
 
