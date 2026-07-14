@@ -3,76 +3,115 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Snap a photo, get a verdict: is it edible? A playful AI vision checker.">
+    <meta name="theme-color" content="#667eea">
     <title>Edible Checker 🍎</title>
     <style>
+        :root {
+            --brand-a: #667eea;
+            --brand-b: #764ba2;
+            --card: #ffffff;
+            --text: #333333;
+            --muted: #666666;
+            --field: #f8f9ff;
+            --dashed: #667eea;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --card: #1e1e2a;
+                --text: #f2f2f7;
+                --muted: #a9a9c0;
+                --field: #262636;
+                --dashed: #8f9bff;
+            }
+        }
+
         * {
             margin: 0;
             padding: 0;
             box-sizing: border-box;
         }
-        
+
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: linear-gradient(135deg, var(--brand-a) 0%, var(--brand-b) 100%);
             min-height: 100vh;
             display: flex;
             justify-content: center;
             align-items: center;
             padding: 20px;
+            color: var(--text);
         }
-        
+
         .container {
-            background: white;
+            background: var(--card);
             border-radius: 20px;
             padding: 40px;
             box-shadow: 0 20px 60px rgba(0,0,0,0.3);
             max-width: 500px;
             width: 100%;
         }
-        
+
         h1 {
             text-align: center;
-            color: #333;
+            color: var(--text);
             margin-bottom: 10px;
             font-size: 2em;
         }
-        
+
         .subtitle {
             text-align: center;
-            color: #666;
+            color: var(--muted);
             margin-bottom: 30px;
             font-size: 0.9em;
         }
-        
+
+        .banner {
+            background: #fff4e5;
+            color: #7a4b00;
+            border: 1px solid #ffcf8f;
+            border-radius: 10px;
+            padding: 12px 14px;
+            font-size: 0.85em;
+            line-height: 1.5;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
         .upload-area {
-            border: 3px dashed #667eea;
+            border: 3px dashed var(--dashed);
             border-radius: 15px;
             padding: 40px;
             text-align: center;
             cursor: pointer;
             transition: all 0.3s;
             margin-bottom: 20px;
+            color: var(--muted);
         }
-        
-        .upload-area:hover {
-            background: #f8f9ff;
-            border-color: #764ba2;
+
+        .upload-area:hover,
+        .upload-area:focus-visible {
+            background: var(--field);
+            border-color: var(--brand-b);
+            outline: none;
         }
-        
+
         .upload-area.dragover {
-            background: #f0f0ff;
-            border-color: #764ba2;
+            background: var(--field);
+            border-color: var(--brand-b);
+            transform: scale(1.01);
         }
-        
+
         #imageInput {
             display: none;
         }
-        
+
         .upload-icon {
             font-size: 3em;
             margin-bottom: 10px;
         }
-        
+
         #preview {
             max-width: 100%;
             max-height: 300px;
@@ -80,11 +119,16 @@
             margin: 20px 0;
             display: none;
         }
-        
+
+        .actions {
+            display: flex;
+            gap: 10px;
+        }
+
         button {
-            width: 100%;
+            flex: 1;
             padding: 15px;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: linear-gradient(135deg, var(--brand-a) 0%, var(--brand-b) 100%);
             color: white;
             border: none;
             border-radius: 10px;
@@ -93,37 +137,46 @@
             cursor: pointer;
             transition: transform 0.2s;
         }
-        
+
+        button.secondary {
+            flex: 0 0 auto;
+            background: transparent;
+            color: var(--muted);
+            border: 2px solid var(--dashed);
+        }
+
         button:hover:not(:disabled) {
             transform: translateY(-2px);
         }
-        
+
         button:disabled {
             opacity: 0.5;
             cursor: not-allowed;
         }
-        
+
+        .hidden { display: none !important; }
+
         .loading {
             display: none;
             text-align: center;
             margin-top: 20px;
         }
-        
+
         .spinner {
-            border: 4px solid #f3f3f3;
-            border-top: 4px solid #667eea;
+            border: 4px solid rgba(127,127,127,0.25);
+            border-top: 4px solid var(--brand-a);
             border-radius: 50%;
             width: 40px;
             height: 40px;
             animation: spin 1s linear infinite;
             margin: 0 auto;
         }
-        
+
         @keyframes spin {
             0% { transform: rotate(0deg); }
             100% { transform: rotate(360deg); }
         }
-        
+
         /* Popup Modal */
         .modal {
             display: none;
@@ -136,14 +189,14 @@
             background-color: rgba(0,0,0,0.5);
             animation: fadeIn 0.3s;
         }
-        
+
         @keyframes fadeIn {
             from { opacity: 0; }
             to { opacity: 1; }
         }
-        
+
         .modal-content {
-            background-color: white;
+            background-color: var(--card);
             margin: 10% auto;
             padding: 30px;
             border-radius: 20px;
@@ -152,50 +205,51 @@
             box-shadow: 0 20px 60px rgba(0,0,0,0.3);
             animation: slideIn 0.3s;
         }
-        
+
         @keyframes slideIn {
-            from {
-                transform: translateY(-50px);
-                opacity: 0;
-            }
-            to {
-                transform: translateY(0);
-                opacity: 1;
-            }
+            from { transform: translateY(-50px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
         }
-        
+
         .close {
-            color: #aaa;
+            color: var(--muted);
             float: right;
             font-size: 28px;
             font-weight: bold;
             cursor: pointer;
             line-height: 20px;
+            background: none;
+            border: none;
+            flex: 0 0 auto;
+            padding: 0;
         }
-        
-        .close:hover {
-            color: #000;
-        }
-        
+
+        .close:hover { color: var(--text); transform: none; }
+
         .result-verdict {
             font-size: 3em;
             text-align: center;
             margin: 20px 0;
         }
-        
+
         .result-description {
-            color: #555;
+            color: var(--muted);
             line-height: 1.6;
             text-align: center;
             font-size: 1.1em;
         }
-        
-        .edible {
-            color: #10b981;
-        }
-        
-        .not-edible {
-            color: #ef4444;
+
+        .edible { color: #10b981; }
+        .not-edible { color: #ef4444; }
+
+        /* Small screens: tighten it up so nothing spills off the edge. */
+        @media (max-width: 480px) {
+            body { padding: 12px; }
+            .container { padding: 24px 20px; border-radius: 16px; }
+            h1 { font-size: 1.6em; }
+            .upload-area { padding: 28px 16px; }
+            .modal-content { margin: 18% auto; padding: 24px; }
+            .result-verdict { font-size: 2.4em; }
         }
     </style>
 </head>
@@ -203,27 +257,38 @@
     <div class="container">
         <h1>🍎 Edible Checker</h1>
         <p class="subtitle">Upload an image to check if it's edible!</p>
-        
-        <div class="upload-area" id="uploadArea">
-            <div class="upload-icon">📸</div>
+
+        {% if not has_key %}
+        <div class="banner" role="status">
+            Heads up: no <code>GROQ_API_KEY</code> is set, so analysis is offline.
+            Add your key and restart to start munching through images.
+        </div>
+        {% endif %}
+
+        <div class="upload-area" id="uploadArea" role="button" tabindex="0"
+             aria-label="Upload an image by clicking, pressing Enter, or dragging a file here">
+            <div class="upload-icon" aria-hidden="true">📸</div>
             <p>Click or drag an image here</p>
             <input type="file" id="imageInput" accept="image/*">
         </div>
-        
-        <img id="preview" alt="Preview">
-        
-        <button id="analyzeBtn" disabled>Analyze Image</button>
-        
+
+        <img id="preview" alt="Preview of the image you selected">
+
+        <div class="actions">
+            <button id="analyzeBtn" disabled>Analyze Image</button>
+            <button id="resetBtn" class="secondary hidden" type="button" title="Pick a different image">Reset</button>
+        </div>
+
         <div class="loading" id="loading">
             <div class="spinner"></div>
-            <p style="margin-top: 10px; color: #667eea;">Analyzing...</p>
+            <p style="margin-top: 10px; color: var(--brand-a);">Analyzing...</p>
         </div>
     </div>
 
     <!-- Result Modal -->
-    <div id="resultModal" class="modal">
+    <div id="resultModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="verdict">
         <div class="modal-content">
-            <span class="close">&times;</span>
+            <button class="close" aria-label="Close result">&times;</button>
             <div class="result-verdict" id="verdict"></div>
             <div class="result-description" id="description"></div>
         </div>
@@ -234,79 +299,88 @@
         const imageInput = document.getElementById('imageInput');
         const preview = document.getElementById('preview');
         const analyzeBtn = document.getElementById('analyzeBtn');
+        const resetBtn = document.getElementById('resetBtn');
         const loading = document.getElementById('loading');
         const modal = document.getElementById('resultModal');
         const closeBtn = document.querySelector('.close');
         const verdict = document.getElementById('verdict');
         const description = document.getElementById('description');
-        
+
         let selectedFile = null;
-        
-        // Click to upload
+
+        // Click / keyboard to upload
         uploadArea.addEventListener('click', () => imageInput.click());
-        
+        uploadArea.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                imageInput.click();
+            }
+        });
+
         // Drag and drop
         uploadArea.addEventListener('dragover', (e) => {
             e.preventDefault();
             uploadArea.classList.add('dragover');
         });
-        
         uploadArea.addEventListener('dragleave', () => {
             uploadArea.classList.remove('dragover');
         });
-        
         uploadArea.addEventListener('drop', (e) => {
             e.preventDefault();
             uploadArea.classList.remove('dragover');
             const files = e.dataTransfer.files;
-            if (files.length > 0) {
-                handleFile(files[0]);
-            }
+            if (files.length > 0) handleFile(files[0]);
         });
-        
+
         // File input change
         imageInput.addEventListener('change', (e) => {
-            if (e.target.files.length > 0) {
-                handleFile(e.target.files[0]);
-            }
+            if (e.target.files.length > 0) handleFile(e.target.files[0]);
         });
-        
+
         function handleFile(file) {
             if (!file.type.startsWith('image/')) {
                 alert('Please select an image file');
                 return;
             }
-            
             selectedFile = file;
-            
-            // Show preview
+
             const reader = new FileReader();
             reader.onload = (e) => {
                 preview.src = e.target.result;
                 preview.style.display = 'block';
                 analyzeBtn.disabled = false;
+                resetBtn.classList.remove('hidden');
             };
             reader.readAsDataURL(file);
         }
-        
+
+        function resetPicker() {
+            selectedFile = null;
+            imageInput.value = '';
+            preview.src = '';
+            preview.style.display = 'none';
+            analyzeBtn.disabled = true;
+            resetBtn.classList.add('hidden');
+        }
+
+        resetBtn.addEventListener('click', resetPicker);
+
         // Analyze button
         analyzeBtn.addEventListener('click', async () => {
             if (!selectedFile) return;
-            
+
             analyzeBtn.disabled = true;
             loading.style.display = 'block';
-            
+
             const formData = new FormData();
             formData.append('image', selectedFile);
-            
+
             try {
                 const response = await fetch('/analyze', {
                     method: 'POST',
                     body: formData
                 });
-                
                 const data = await response.json();
-                
                 if (data.error) {
                     alert('Error: ' + data.error);
                 } else {
@@ -319,23 +393,22 @@
                 analyzeBtn.disabled = false;
             }
         });
-        
+
         function showResult(data) {
             verdict.textContent = data.verdict;
             verdict.className = 'result-verdict ' + (data.is_edible ? 'edible' : 'not-edible');
             description.textContent = data.description;
             modal.style.display = 'block';
         }
-        
-        // Close modal
-        closeBtn.addEventListener('click', () => {
-            modal.style.display = 'none';
-        });
-        
+
+        function closeModal() { modal.style.display = 'none'; }
+
+        closeBtn.addEventListener('click', closeModal);
         window.addEventListener('click', (e) => {
-            if (e.target === modal) {
-                modal.style.display = 'none';
-            }
+            if (e.target === modal) closeModal();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && modal.style.display === 'block') closeModal();
         });
     </script>
 </body>
