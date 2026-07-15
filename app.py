@@ -27,6 +27,33 @@ def _parse_confidence(text):
     return "Medium"
 
 
+def parse_analysis(response_text):
+    """Turn the model's raw reply into a verdict/description/confidence dict.
+
+    The model is asked to answer in an ``EDIBLE / CONFIDENCE / DESCRIPTION``
+    shape, but we stay defensive: we only look for "yes" in the portion before
+    the confidence and description lines so a stray "yes" in the explanation
+    can't flip the verdict, and we fall back to the whole reply when the
+    DESCRIPTION marker is missing.
+    """
+    lowered = response_text.lower()
+    head = lowered.split("confidence:")[0].split("description:")[0]
+    is_edible = "yes" in head
+    verdict = "Yay! 🎉" if is_edible else "Nay! ❌"
+
+    if "DESCRIPTION:" in response_text:
+        description = response_text.split("DESCRIPTION:")[1].strip()
+    else:
+        description = response_text.strip()
+
+    return {
+        'verdict': verdict,
+        'description': description,
+        'is_edible': is_edible,
+        'confidence': _parse_confidence(response_text),
+    }
+
+
 @app.route('/')
 def index():
     return render_template('index.html', has_key=bool(_api_key))
@@ -88,29 +115,7 @@ def analyze():
 
         response_text = chat_completion.choices[0].message.content
 
-        # Parse response. The verdict is decided by the EDIBLE line only, so a
-        # stray "yes" in the confidence/description text can't flip the result.
-        lowered = response_text.lower()
-        head = lowered.split("confidence:")[0].split("description:")[0]
-        is_edible = "yes" in head
-        verdict = "Yay! 🎉" if is_edible else "Nay! ❌"
-
-        # Extract how sure the model is (Low/Medium/High). We normalise it to a
-        # known value and fall back to "Medium" if the model omits the line.
-        confidence = _parse_confidence(response_text)
-
-        # Extract description
-        if "DESCRIPTION:" in response_text:
-            description = response_text.split("DESCRIPTION:")[1].strip()
-        else:
-            description = response_text
-
-        return jsonify({
-            'verdict': verdict,
-            'description': description,
-            'is_edible': is_edible,
-            'confidence': confidence
-        })
+        return jsonify(parse_analysis(response_text))
 
     except Exception as e:
         return jsonify({'error': str(e)}), 500
