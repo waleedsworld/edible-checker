@@ -21,6 +21,8 @@ No frameworks to wrestle, no build step, no npm lockfile the size of a novel.
 - **📸 Drag, drop, or click** — upload an image however you like.
 - **🧠 AI vision verdict** — powered by Groq's Llama 4 Scout vision model.
 - **🎉 Instant popup result** — a big verdict and a plain-English description.
+- **📊 Confidence badge** — the model rates how sure it is (Low / Medium / High).
+- **🕘 Recent scans** — your last few verdicts, kept locally in your browser.
 - **📱 Mobile-friendly** — responsive layout that behaves down to phone width.
 - **🌗 Dark mode** — respects your system's light/dark preference automatically.
 - **⌨️ Keyboard & a11y friendly** — tab to the drop zone, hit Enter, `Esc` closes the result.

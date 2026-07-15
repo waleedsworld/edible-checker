@@ -16,6 +16,17 @@ _api_key = os.environ.get("GROQ_API_KEY")
 client = Groq(api_key=_api_key) if _api_key else None
 
 
+def _parse_confidence(text):
+    """Pull the CONFIDENCE line out of the model reply and clamp it to one of
+    Low/Medium/High. Anything unexpected (or a missing line) becomes Medium."""
+    if "CONFIDENCE:" in text:
+        raw = text.split("CONFIDENCE:")[1].splitlines()[0].strip().lower()
+        for level in ("high", "medium", "low"):
+            if level in raw:
+                return level.capitalize()
+    return "Medium"
+
+
 @app.route('/')
 def index():
     return render_template('index.html', has_key=bool(_api_key))
@@ -61,7 +72,7 @@ def analyze():
                     "content": [
                         {
                             "type": "text",
-                            "text": "Analyze this image and determine if the object shown is edible (safe for humans to eat). Respond in this exact format:\n\nEDIBLE: [Yes/No]\nDESCRIPTION: [Brief description of what you see and why it is or isn't edible]"
+                            "text": "Analyze this image and determine if the object shown is edible (safe for humans to eat). Respond in this exact format:\n\nEDIBLE: [Yes/No]\nCONFIDENCE: [Low/Medium/High]\nDESCRIPTION: [Brief description of what you see and why it is or isn't edible]"
                         },
                         {
                             "type": "image_url",
@@ -77,9 +88,16 @@ def analyze():
 
         response_text = chat_completion.choices[0].message.content
 
-        # Parse response
-        is_edible = "yes" in response_text.lower().split("description:")[0]
+        # Parse response. The verdict is decided by the EDIBLE line only, so a
+        # stray "yes" in the confidence/description text can't flip the result.
+        lowered = response_text.lower()
+        head = lowered.split("confidence:")[0].split("description:")[0]
+        is_edible = "yes" in head
         verdict = "Yay! 🎉" if is_edible else "Nay! ❌"
+
+        # Extract how sure the model is (Low/Medium/High). We normalise it to a
+        # known value and fall back to "Medium" if the model omits the line.
+        confidence = _parse_confidence(response_text)
 
         # Extract description
         if "DESCRIPTION:" in response_text:
@@ -90,7 +108,8 @@ def analyze():
         return jsonify({
             'verdict': verdict,
             'description': description,
-            'is_edible': is_edible
+            'is_edible': is_edible,
+            'confidence': confidence
         })
 
     except Exception as e:
