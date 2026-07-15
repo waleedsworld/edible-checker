@@ -49,6 +49,7 @@
             --muted: #666666;
             --field: #f8f9ff;
             --dashed: #667eea;
+            --accent-text: #5a4bd1;
         }
 
         @media (prefers-color-scheme: dark) {
@@ -58,6 +59,7 @@
                 --muted: #a9a9c0;
                 --field: #262636;
                 --dashed: #8f9bff;
+                --accent-text: #a9b3ff;
             }
         }
 
@@ -111,6 +113,24 @@
             line-height: 1.5;
             margin-bottom: 20px;
             text-align: center;
+        }
+
+        /* Inline error message: replaces jarring alert() dialogs and is
+           announced to screen readers via aria-live on the element. */
+        .error-message {
+            background: #fdecea;
+            color: #8a1c14;
+            border: 1px solid #f5b7b1;
+            border-radius: 10px;
+            padding: 12px 14px;
+            font-size: 0.85em;
+            line-height: 1.5;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .error-message:empty {
+            display: none;
         }
 
         .upload-area {
@@ -373,6 +393,19 @@
             .modal-content { margin: 18% auto; padding: 24px; }
             .result-verdict { font-size: 2.4em; }
         }
+
+        /* Respect users who ask the OS to reduce motion. */
+        @media (prefers-reduced-motion: reduce) {
+            *,
+            *::before,
+            *::after {
+                animation-duration: 0.001ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.001ms !important;
+            }
+            .upload-area.dragover { transform: none; }
+            button:hover:not(:disabled) { transform: none; }
+        }
     </style>
 </head>
 <body>
@@ -396,14 +429,16 @@
 
         <img id="preview" alt="Preview of the image you selected" decoding="async" loading="lazy">
 
+        <div class="error-message" id="errorMessage" role="alert" aria-live="assertive"></div>
+
         <div class="actions">
             <button id="analyzeBtn" disabled>Analyze Image</button>
             <button id="resetBtn" class="secondary hidden" type="button" title="Pick a different image">Reset</button>
         </div>
 
-        <div class="loading" id="loading">
-            <div class="spinner"></div>
-            <p style="margin-top: 10px; color: var(--brand-a);">Analyzing...</p>
+        <div class="loading" id="loading" aria-live="polite">
+            <div class="spinner" aria-hidden="true"></div>
+            <p style="margin-top: 10px; color: var(--accent-text);">Analyzing...</p>
         </div>
 
         <!-- Recent scans: stored in localStorage, hidden until there's history. -->
@@ -441,8 +476,18 @@
         const history = document.getElementById('history');
         const historyList = document.getElementById('historyList');
         const historyClear = document.getElementById('historyClear');
+        const errorMessage = document.getElementById('errorMessage');
 
         let selectedFile = null;
+        let lastFocused = null;
+
+        function showError(message) {
+            errorMessage.textContent = message;
+        }
+
+        function clearError() {
+            errorMessage.textContent = '';
+        }
 
         // Recent scans are kept only in this browser via localStorage.
         const HISTORY_KEY = 'edible-checker-history';
@@ -479,9 +524,10 @@
 
         function handleFile(file) {
             if (!file.type.startsWith('image/')) {
-                alert('Please select an image file');
+                showError('That does not look like an image. Please choose an image file.');
                 return;
             }
+            clearError();
             selectedFile = file;
 
             const reader = new FileReader();
@@ -501,6 +547,7 @@
             preview.style.display = 'none';
             analyzeBtn.disabled = true;
             resetBtn.classList.add('hidden');
+            clearError();
         }
 
         resetBtn.addEventListener('click', resetPicker);
@@ -509,7 +556,9 @@
         analyzeBtn.addEventListener('click', async () => {
             if (!selectedFile) return;
 
+            clearError();
             analyzeBtn.disabled = true;
+            analyzeBtn.setAttribute('aria-busy', 'true');
             loading.style.display = 'block';
 
             const formData = new FormData();
@@ -522,15 +571,16 @@
                 });
                 const data = await response.json();
                 if (data.error) {
-                    alert('Error: ' + data.error);
+                    showError(data.error);
                 } else {
                     showResult(data);
                 }
             } catch (error) {
-                alert('Error analyzing image: ' + error.message);
+                showError('Could not analyze the image: ' + error.message);
             } finally {
                 loading.style.display = 'none';
                 analyzeBtn.disabled = false;
+                analyzeBtn.removeAttribute('aria-busy');
             }
         });
 
@@ -539,7 +589,9 @@
             verdict.className = 'result-verdict ' + (data.is_edible ? 'edible' : 'not-edible');
             description.textContent = data.description;
             renderConfidence(data.confidence);
+            lastFocused = document.activeElement;
             modal.style.display = 'block';
+            closeBtn.focus();
             recordScan(data);
         }
 
@@ -648,14 +700,27 @@
 
         renderHistory();
 
-        function closeModal() { modal.style.display = 'none'; }
+        function closeModal() {
+            modal.style.display = 'none';
+            if (lastFocused && typeof lastFocused.focus === 'function') {
+                lastFocused.focus();
+            }
+        }
 
         closeBtn.addEventListener('click', closeModal);
         window.addEventListener('click', (e) => {
             if (e.target === modal) closeModal();
         });
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && modal.style.display === 'block') closeModal();
+            if (modal.style.display !== 'block') return;
+            if (e.key === 'Escape') {
+                closeModal();
+            } else if (e.key === 'Tab') {
+                // Only the close button is focusable inside the dialog, so keep
+                // keyboard focus trapped on it rather than escaping behind the modal.
+                e.preventDefault();
+                closeBtn.focus();
+            }
         });
     </script>
 </body>
